@@ -35,3 +35,7 @@ npm test
 **Usando uma IA:** peça para ela ler primeiro o [AGENTS.md](AGENTS.md), que explica a organização do código e os cuidados ao mexer.
 
 **Gerar o seu instalador:** no seu fork, habilite a aba **Actions**, abra **Instalador** e clique em **Run workflow**. O arquivo fica disponível no fim da página da execução.
+
+## Licença
+
+[MIT](LICENSE): você pode usar, modificar e distribuir, inclusive comercialmente, desde que mantenha o aviso de autoria e a licença.
