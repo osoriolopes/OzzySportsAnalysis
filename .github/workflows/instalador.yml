@@ -1,0 +1,51 @@
+# Gera o instalador do Windows. Uma etiqueta "v1.2.3" também publica o arquivo em Releases.
+name: Instalador
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  instalador:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Conferir versão da etiqueta
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $v = (Get-Content electron/package.json -Raw | ConvertFrom-Json).version
+          if ("v$v" -ne $env:GITHUB_REF_NAME) { throw "A etiqueta $env:GITHUB_REF_NAME não combina com a versão $v" }
+      - name: Testes de cálculos e arquivos
+        shell: bash
+        run: node --version && node --test $(ls tests/*.test.js | grep -vE '/(ui-|convert)')
+      - name: Baixar Electron e rcedit oficiais
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory vendor | Out-Null
+          $e = 'https://github.com/electron/electron/releases/download/v45.2.1'
+          foreach ($f in 'electron-v45.2.1-win32-x64.zip', 'SHASUMS256.txt') { Invoke-WebRequest "$e/$f" -OutFile "vendor/$f" }
+          Invoke-WebRequest 'https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe' -OutFile vendor/rcedit-x64.exe
+          if ((Get-FileHash vendor/rcedit-x64.exe -Algorithm SHA256).Hash -ne '3e7801db1a5edbec91b49a24a094aad776cb4515488ea5a4ca2289c400eade2a') { throw 'O rcedit baixado não é o esperado' }
+      - name: Gerar o instalador
+        shell: powershell
+        run: .\installer\build-installer.ps1
+      - name: Conferir se o programa abre
+        shell: powershell
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'check.txt'
+          $p = Start-Process "$env:SystemDrive\ozbuild\OzzySportsAnalysis\OzzySportsAnalysis.exe" -ArgumentList "--ozzy-check=$out" -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); throw 'o programa não respondeu' }
+          $r = Get-Content $out -Raw; $r; if ($r -notlike 'ok *') { throw $r }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: instalador
+          path: dist/*.exe
+      - name: Publicar em Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME (Get-Item dist/*.exe).FullName --title "OzzySportsAnalysis $env:GITHUB_REF_NAME" --notes "Baixe o arquivo .exe abaixo e execute. Novidades e limites desta versão no LEIAME.md. O instalador não tem assinatura digital, então o Windows pode pedir confirmação."

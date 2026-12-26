@@ -1,0 +1,7 @@
+# instaladores vão em Releases, não no código
+dist/
+vendor/
+node_modules/
+.claude/
+*.zip
+docs/pix-original.png

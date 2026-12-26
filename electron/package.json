@@ -1,0 +1,7 @@
+{
+  "name": "ozzysportsanalysis",
+  "productName": "OzzySportsAnalysis",
+  "version": "1.3.0",
+  "description": "OzzySportsAnalysis - análise de vídeo de futebol, futsal, basquete e vôlei",
+  "main": "main.js"
+}
