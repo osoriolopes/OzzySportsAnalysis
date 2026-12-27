@@ -1,7 +1,7 @@
 /* Janela destacada: espelha o vídeo e os desenhos da janela principal (segundo monitor ou TV) */
 (function () {
   const v = document.querySelector('video'), msg = document.querySelector('p'), cv = document.querySelector('canvas'), ctx = cv.getContext('2d');
-  let last = null, shown = null; // shown = tempo do quadro na tela
+  let last = null, shown = null, frame = 0; // shown = tempo do quadro na tela; frame = quantos quadros já passaram
   const time = () => (shown != null && Math.abs(v.currentTime - shown) < 0.1 ? shown : v.currentTime) - ((last && last.offset) || 0);
   function contentRect() {
     const W = innerWidth, H = innerHeight;
@@ -14,7 +14,7 @@
     Object.assign(cv.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' });
     if (cv.width !== Math.round(r.w * dpr) || cv.height !== Math.round(r.h * dpr)) { cv.width = Math.round(r.w * dpr); cv.height = Math.round(r.h * dpr); }
     ctx.clearRect(0, 0, cv.width, cv.height);
-    for (const d of (last && last.drawings) || []) { try { Ozzy.draw.render(ctx, d, cv.width, cv.height, v, { t: time() }); } catch (e) { } }
+    for (const d of (last && last.drawings) || []) { try { Ozzy.draw.render(ctx, d, cv.width, cv.height, v, { t: time(), frame }); } catch (e) { } }
   }
   window.ozzyNative.on('player-sync', s => {
     if (!s || !s.src) return;
@@ -29,7 +29,7 @@
     if (s.playing && v.paused) v.play().catch(() => { }); else if (!s.playing && !v.paused) v.pause();
     drawOverlay();
   });
-  if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(function cb(now, m) { shown = m.mediaTime; drawOverlay(); v.requestVideoFrameCallback(cb); });
+  if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(function cb(now, m) { shown = m.mediaTime; frame++; drawOverlay(); v.requestVideoFrameCallback(cb); });
   addEventListener('resize', drawOverlay);
   // redesenha a cada quadro durante o play (a lupa mostra a imagem em movimento)
   (function loop() { if (!v.paused) drawOverlay(); requestAnimationFrame(loop); })();

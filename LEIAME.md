@@ -4,7 +4,7 @@ Programa de análise de vídeo de futebol, futsal, basquete e vôlei para Window
 
 ## Instalar
 
-Baixe o `OzzySportsAnalysis-Setup-1.3.0.exe` em [Releases](https://github.com/osoriolopes/OzzySportsAnalysis/releases) e abra. A instalação é por usuário (não pede administrador) e cria atalhos na Área de Trabalho e no Menu Iniciar. O programa aparece em **Configurações › Aplicativos** e pode ser desinstalado de lá.
+Baixe o `OzzySportsAnalysis-Setup-1.4.0.exe` em [Releases](https://github.com/osoriolopes/OzzySportsAnalysis/releases) e abra. A instalação é por usuário (não pede administrador) e cria atalhos na Área de Trabalho e no Menu Iniciar. O programa aparece em **Configurações › Aplicativos** e pode ser desinstalado de lá.
 
 O instalador não é assinado digitalmente. Por isso, o Windows SmartScreen pode avisar "O Windows protegeu o computador": clique em **Mais informações › Executar assim mesmo**.
 
@@ -13,6 +13,21 @@ O instalador não é assinado digitalmente. Por isso, o Windows SmartScreen pode
 - Capturas ao vivo: `Vídeos\OzzySportsAnalysis`
 
 Para atualizar, basta instalar a versão nova por cima: suas partidas e configurações são mantidas.
+
+## Novidades da 1.4.0 — avaliação de lances e desenho atrás do jogador
+
+- **Avaliar lances:** 👍, 👎 e ★ na aba Lance e na Lista. 👍 e 👎 se excluem; ★ é independente. Dá para filtrar por eles na Lista e na Busca, e eles saem na planilha em duas colunas novas, no fim.
+- **Vários lances de uma vez:** na Lista, marque as caixas (Shift marca o intervalo) para tocar, avaliar, exportar ou enviar à playlist.
+- **Nota no vídeo:** a nota do lance pode aparecer no vídeo exportado (**Mostrar a nota de cada lance**) e na apresentação (botão **Nota**). No vídeo cabem 4 linhas; o resto é cortado com reticências.
+- **Exportar em pastas:** em **Arquivos**, escolha **Um arquivo por clipe, em pastas por tipo de lance**. Cada código vira uma pasta.
+- **Desenho atrás do jogador:** na barra de desenho, marque **Atrás do jogador** e o desenho passa por baixo de quem está em cima dele. Vale na tela, no 2º monitor, na imagem salva e na exportação. As medidas continuam por cima.
+
+Limites do desenho atrás do jogador:
+
+- O programa separa o jogador pela cor. Se a camisa, o calção ou a meia tiver a cor do piso, essa parte fica coberta pelo desenho.
+- Meia branca encostada numa linha branca pode ficar coberta.
+- Fora do piso (arquibancada, placas de publicidade), o desenho pode sumir.
+- Texto, lupa, spotlight e identificação do jogador ficam sempre na frente.
 
 ## Novidades da 1.3.0 — tracking
 

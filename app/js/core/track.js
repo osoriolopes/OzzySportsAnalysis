@@ -366,6 +366,7 @@
     if (d.why != null && !['jogador', 'corte', 'limite'].includes(d.why)) delete d.why;
     if (d.chk != null) { d.chk = Array.isArray(d.chk) ? d.chk.filter(num).slice(0, 50) : []; if (!d.chk.length) delete d.chk; }
     if (d.lost != null && !num(d.lost)) delete d.lost; if (d.mov != null && !['auto', 'mao', 'campo'].includes(d.mov)) delete d.mov; if (d.mov && !moves(d)) delete d.mov;
+    if (d.behind) d.behind = true; else delete d.behind;
     if (d.meas != null) d.meas = !!d.meas; if (d.rev != null) d.rev = +d.rev || 0; return d;
   }
   function cleanCals(l) {

@@ -20,16 +20,19 @@
     }
     return names;
   }
-  async function optionsDialog(title, count, canSeparate, cams, camDefault) {
+  /** há nota em algum destes lances? */
+  async function anyNote(list) { for (const it of list) if (it.instanceId) { const r = await Ozzy.playlists.resolve(it); if (r.inst && r.inst.note) return true; } return false; }
+  async function optionsDialog(title, count, canSeparate, cams, camDefault, notes) {
     const s = S.lib.settings;
     return UI.modal({ title, body:
       '<p class="muted small" style="margin:0">' + count + ' item(ns). Vídeos MP4 são exportados no modo rápido, em bem menos tempo que a duração deles. Outros formatos (WebM, MKV) são gravados em tempo real. Deixe a janela aberta até terminar.</p>' +
       (cams && cams.length > 1 ? '<label class="f"><span>Câmera</span><select class="input" name="cam">' + cams.map((n, i) => '<option value="' + i + '"' + (i === (camDefault || 0) ? ' selected' : '') + '>' + U.esc(n) + '</option>').join('') + '</select></label><p class="muted small" style="margin:-6px 0 0">Os desenhos feitos em outra câmera não entram neste vídeo (cada desenho pertence à câmera em que foi feito).</p>' : '') +
-      (canSeparate ? '<label class="f"><span>Arquivos</span><select class="input" name="mode"><option value="one">Um único vídeo com tudo</option><option value="sep">Um arquivo por clipe</option></select></label>' : '') +
+      (canSeparate ? '<label class="f"><span>Arquivos</span><select class="input" name="mode"><option value="one">Um único vídeo com tudo</option><option value="sep">Um arquivo por clipe</option><option value="pastas">Um arquivo por clipe, em pastas por tipo de lance</option></select></label>' : '') +
       '<label class="f"><span>Qualidade</span><select class="input" name="q"><option value="alta">Alta — 1080p</option><option value="media">Média — 720p</option><option value="baixa">Leve — 480p</option></select></label>' +
-      '<label class="chk"><input type="checkbox" name="audio"' + (s.exportAudio ? ' checked' : '') + '> Incluir o áudio do jogo e a narração</label><label class="chk"><input type="checkbox" name="draw" checked> Incluir os desenhos</label><label class="chk"><input type="checkbox" name="cap" checked> Mostrar a legenda de cada clipe</label>',
+      '<label class="chk"><input type="checkbox" name="audio"' + (s.exportAudio ? ' checked' : '') + '> Incluir o áudio do jogo e a narração</label><label class="chk"><input type="checkbox" name="draw" checked> Incluir os desenhos</label><label class="chk"><input type="checkbox" name="cap" checked> Mostrar a legenda de cada clipe</label>' +
+      (notes ? '<label class="chk"><input type="checkbox" name="note"' + (s.exportNote ? ' checked' : '') + '> Mostrar a nota de cada lance</label>' : ''),
       onOpen: b => { $('[name=q]', b).value = s.exportQuality || 'alta'; },
-      buttons: [{ label: 'Cancelar', value: null }, { label: 'Exportar', primary: true, onClick: b => ({ cam: $('[name=cam]', b) ? +$('[name=cam]', b).value : 0, mode: canSeparate ? $('[name=mode]', b).value : 'one', q: $('[name=q]', b).value, audio: $('[name=audio]', b).checked, draw: $('[name=draw]', b).checked, cap: $('[name=cap]', b).checked }) }] });
+      buttons: [{ label: 'Cancelar', value: null }, { label: 'Exportar', primary: true, onClick: b => ({ cam: $('[name=cam]', b) ? +$('[name=cam]', b).value : 0, mode: canSeparate ? $('[name=mode]', b).value : 'one', q: $('[name=q]', b).value, audio: $('[name=audio]', b).checked, draw: $('[name=draw]', b).checked, cap: $('[name=cap]', b).checked, note: notes ? $('[name=note]', b).checked : undefined }) }] });
   }
 
   /** item de render: {type:'clip', videos, start, end, drawings, label, narration} | {type:'title'|'image', ...} */
@@ -39,17 +42,17 @@
     for (const it of list) {
       if (it.type === 'section') continue;
       if (it.type === 'title' || it.type === 'image') { out.push(it); continue; }
-      let videos = [], drawings = (it.drawings || []).slice(), t0 = it.start, t1 = it.end;
+      let videos = [], drawings = (it.drawings || []).slice(), t0 = it.start, t1 = it.end, inst = null;
       if (it.videoPath) videos = [{ path: it.videoPath, offset: 0 }];
       else {
-        if (it.instanceId && Ozzy.playlists && Ozzy.playlists.resolve) { const rs = await Ozzy.playlists.resolve(it); if (rs.missing) { skipped++; continue; } t0 = rs.start; t1 = rs.end; }
+        if (it.instanceId && Ozzy.playlists && Ozzy.playlists.resolve) { const rs = await Ozzy.playlists.resolve(it); if (rs.missing) { skipped++; continue; } t0 = rs.start; t1 = rs.end; inst = rs.inst; }
         let p = null; try { p = it.projectId ? await S.loadProject(it.projectId) : S.project; } catch (e) { }
         if (p) { videos = p.videos; drawings = drawings.concat(p.drawings || []).map(d => { const i = d.untilRef && p.instances.find(x => x.id === d.untilRef); return i ? Object.assign({}, d, { until: i.end }) : d; }); }
       }
       if (!videos.length) { skipped++; continue; }
       const k = videos[cam] ? cam : 0, off = k ? videos[k].offset || 0 : 0; // tempo no ângulo = tempo principal + diferença
       drawings = drawings.filter(d => (d.angle || 0) === k).map(d => Object.assign({}, d, { t: d.t + off }, d.until != null ? { until: d.until + off } : {}));
-      out.push({ type: 'clip', path: videos[k].path, start: t0 + off, end: t1 + off, drawings, label: it.label || '', sub: it.sub || '', narration: it.narration || null });
+      out.push({ type: 'clip', path: videos[k].path, start: t0 + off, end: t1 + off, drawings, label: it.label || '', sub: it.sub || '', note: inst ? inst.note || '' : '', code: inst ? inst.code : it.code || '', narration: it.narration || null });
     }
     if (skipped) UI.toast(skipped + (skipped > 1 ? ' clipes foram pulados' : ' clipe foi pulado') + ': a partida foi excluída ou não tem vídeo.', 'err');
     return out;
@@ -58,33 +61,34 @@
   async function exportClips(clips, name) {
     const list = clips.map(c => Object.assign({ type: 'clip' }, c));
     const wp = Ozzy.workspace && Ozzy.workspace.player;
-    const opts = await optionsDialog('Exportar vídeo', clips.length, clips.length > 1, await camerasOf(list), wp ? wp.active : 0); if (!opts) return;
+    const opts = await optionsDialog('Exportar vídeo', clips.length, clips.length > 1, await camerasOf(list), wp ? wp.active : 0, await anyNote(list)); if (!opts) return;
     const items = await toRenderItems(list, opts.cam);
     if (!items.length) return UI.toast('Esses lances não têm vídeo para exportar', 'err');
     run(items, opts, name || 'lances');
   }
   async function exportPlaylist(pl) {
-    const opts = await optionsDialog('Exportar playlist "' + pl.name + '"', pl.items.filter(i => i.type !== 'section').length, true, await camerasOf(pl.items), 0); if (!opts) return;
+    const opts = await optionsDialog('Exportar playlist "' + pl.name + '"', pl.items.filter(i => i.type !== 'section').length, true, await camerasOf(pl.items), 0, await anyNote(pl.items)); if (!opts) return;
     const items = await toRenderItems(pl.items, opts.cam);
     if (!items.length) return UI.toast('A playlist não tem clipes com vídeo', 'err');
     run(items, opts, pl.name);
   }
   async function run(items, opts, name) {
-    S.lib.settings.exportQuality = opts.q; S.lib.settings.exportAudio = opts.audio; S.saveLib();
-    let folder = '';
-    if (opts.mode === 'sep' && B.isDesktop) { folder = await B.pickFolder(); if (!folder) return; }
+    S.lib.settings.exportQuality = opts.q; S.lib.settings.exportAudio = opts.audio; if (opts.note != null) S.lib.settings.exportNote = opts.note; S.saveLib();
+    let folder = ''; const apart = opts.mode === 'sep' || opts.mode === 'pastas';
+    if (apart && B.isDesktop) { folder = await B.pickFolder(); if (!folder) return; }
     if (folder) { const free = await Promise.resolve(B.freeSpace(folder)).catch(() => null), need = exportSize(items, opts); if (free != null && free < need * 1.1) return UI.toast('Falta espaço no disco: a exportação precisa de cerca de ' + U.fmtNum(need / 1e9, 1) + ' GB e há ' + U.fmtNum(free / 1e9, 1) + ' GB livres.', 'err'); }
     const prog = progressBox('Exportando vídeo');
     B.keepAwake('exportacao', true); // o PC não dorme no meio
     try {
       const ext = pickMime().includes('mp4') ? 'mp4' : 'webm';
-      if (opts.mode === 'sep') {
-        let n = 0;
+      if (apart) {
+        let n = 0; const dirs = new Map(); // tipo de lance → quantos arquivos já foram para a pasta dele
         for (const it of items) {
           if (prog.cancelled) break;
-          n++; await render([it], opts, U.pad(n) + '-' + U.slug(it.label || it.title || 'clipe') + '.' + ext, folder, prog, n, items.length);
+          const dir = opts.mode === 'pastas' ? it.code || 'Outros' : '', k = (dirs.get(dir) || 0) + 1; dirs.set(dir, k);
+          n++; await render([it], opts, U.pad(k) + '-' + U.slug(it.label || it.title || 'clipe') + '.' + ext, folder, prog, n, items.length, dir);
         }
-        UI.toast(prog.cancelled ? 'Exportação cancelada. O arquivo incompleto foi apagado.' : n + ' arquivos salvos' + (folder ? ' em ' + folder : ''));
+        UI.toast(prog.cancelled ? 'Exportação cancelada. O arquivo incompleto foi apagado.' : n + ' arquivos salvos' + (folder ? ' em ' + folder + (opts.mode === 'pastas' ? ' (' + dirs.size + (dirs.size > 1 ? ' pastas)' : ' pasta)') : '') : ''));
       } else {
         const out = await render(items, opts, U.slug(name) + '.' + ext, '', prog, 1, 1);
         if (prog.cancelled) UI.toast('Exportação cancelada. O arquivo incompleto foi apagado.'); else if (out) UI.toast('Vídeo salvo: ' + out);
@@ -105,8 +109,15 @@
   const exportSize = (items, opts) => U.sum(items, it => it.type === 'clip' ? it.end - it.start : it.dur || 4) * ((QUAL[opts.q] || QUAL.alta)[2] + 160000) / 8;
   const left = s => s >= 90 ? 'cerca de ' + Math.round(s / 60) + ' min' : Math.max(1, Math.round(s)) + ' s';
 
-  /** exporta os itens num arquivo: modo rápido quando os vídeos permitem; senão, em tempo real */
-  async function render(items, opts, fileName, folder, prog, partN, partTot) {
+  /** nota do lance no canto de baixo, à esquerda, terminando em bottom */
+  function paintNote(ctx, note, W, H, bottom) {
+    const fs = H / 32, x = H / 26 * 0.8, pad = fs * 0.7; ctx.save(); ctx.font = fs + 'px Segoe UI, sans-serif';
+    const lines = U.wrapText(note, W * 0.55, s => ctx.measureText(s).width, 4), w = Math.max(0, ...lines.map(l => ctx.measureText(l).width)), hh = lines.length * fs * 1.35 + pad;
+    if (lines.length) { ctx.fillStyle = 'rgba(16,22,30,.82)'; ctx.fillRect(x, bottom - hh, w + pad * 2, hh); ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; lines.forEach((l, i) => ctx.fillText(l, x + pad, bottom - hh + pad / 2 + fs * 1.35 * (i + 0.5))); }
+    ctx.restore();
+  }
+  /** exporta os itens num arquivo: modo rápido quando os vídeos permitem; senão, em tempo real. sub: pasta criada dentro de folder */
+  async function render(items, opts, fileName, folder, prog, partN, partTot, sub) {
     const [W, H, bitrate] = QUAL[opts.q] || QUAL.alta;
     const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
     const ctx = canvas.getContext('2d');
@@ -119,12 +130,13 @@
       if (video && video.videoWidth) { const k = Math.min(W / video.videoWidth, H / video.videoHeight), w = video.videoWidth * k, hh = video.videoHeight * k, x = (W - w) / 2, y = (H - hh) / 2;
         ctx.drawImage(video, x, y, w, hh);
         const ft = video.timestamp != null ? video.timestamp / 1e6 : shownT != null && Math.abs(shownT - t) < 0.1 ? shownT : t; // tempo do quadro que aparece, para o desenho ficar colado no jogador
-        if (opts.draw) { ctx.save(); ctx.translate(x, y); for (const d of it.drawings) if (Ozzy.draw.isVisible(d, t)) Ozzy.draw.render(ctx, d, w, hh, video, { t: ft }); ctx.restore(); } }
+        if (opts.draw) { ctx.save(); ctx.translate(x, y); for (const d of it.drawings) if (Ozzy.draw.isVisible(d, t)) Ozzy.draw.render(ctx, d, w, hh, video, { t: ft, fine: true }); ctx.restore(); } }
       if (opts.cap && it.label) {
         ctx.save(); const fs = H / 26; ctx.font = '600 ' + fs + 'px Bahnschrift, Segoe UI, sans-serif'; const tw = ctx.measureText(it.label).width;
         ctx.fillStyle = 'rgba(16,22,30,.82)'; ctx.fillRect(fs * 0.8, H - fs * 2.6, tw + fs * 1.4, fs * 1.7); ctx.fillStyle = '#F2C230'; ctx.fillRect(fs * 0.8, H - fs * 2.6, fs * 0.22, fs * 1.7);
         ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.fillText(it.label, fs * 1.45, H - fs * 1.75); ctx.restore();
       }
+      if (opts.note && it.note) paintNote(ctx, it.note, W, H, H - H / 26 * (opts.cap && it.label ? 2.9 : 0.9));
     };
     const drawCard = it => {
       ctx.fillStyle = '#10161E'; ctx.fillRect(0, 0, W, H);
@@ -143,7 +155,7 @@
     const fast = await Ozzy.fastExport.prepare(items, opts, W, H, bitrate);
     Ozzy.exporter.lastMode = fast ? 'rapido' : 'tempo real';
     const container = pickMime().includes('mp4') ? 'mp4' : 'webm';
-    let handle = await B.streamOpen(fast ? fileName.replace(/\.webm$/i, '.mp4') : fileName, folder);
+    let handle = await B.streamOpen(fast ? fileName.replace(/\.webm$/i, '.mp4') : fileName, folder, sub);
     if (!handle) { if (fast) fast.close(); return null; }
     if (fast) {
       const t0 = performance.now(); let shown = 0;
@@ -158,7 +170,7 @@
       } catch (e) {
         if (e.gravacao || prog.cancelled) { await B.streamAbort(handle); if (prog.cancelled) return null; throw e; }
         console.warn('Modo rápido falhou, recomeçando em tempo real: ' + e.message); Ozzy.exporter.lastMode = 'tempo real'; prog.set(0, 'Recomeçando em tempo real…');
-        if (container === 'mp4') await B.streamReset(handle); else { await B.streamAbort(handle); handle = await B.streamOpen(fileName, folder); if (!handle) return null; }
+        if (container === 'mp4') await B.streamReset(handle); else { await B.streamAbort(handle); handle = await B.streamOpen(fileName, folder, sub); if (!handle) return null; }
       } finally { fast.close(); }
     }
     const ac = new AudioContext(); const dest = ac.createMediaStreamDestination();
@@ -232,12 +244,12 @@
   /* ---------- dados ---------- */
   function instRows(p, insts) {
     const A0 = Ozzy.sports.area(S.sport(p), S.rules(p));
-    const rows = [['Partida', 'Esporte', 'Timeline', 'Código', 'Início (s)', 'Fim (s)', 'Duração (s)', 'Início', 'Minuto', 'Período', 'Equipe', 'Jogador', 'Nº', 'Receptor', 'Labels', 'Nota', 'X (m)', 'Y (m)', 'X2 (m)', 'Y2 (m)', 'xG']];
+    const rows = [['Partida', 'Esporte', 'Timeline', 'Código', 'Início (s)', 'Fim (s)', 'Duração (s)', 'Início', 'Minuto', 'Período', 'Equipe', 'Jogador', 'Nº', 'Receptor', 'Labels', 'Nota', 'X (m)', 'Y (m)', 'X2 (m)', 'Y2 (m)', 'xG', 'Avaliação', 'Favorito']];
     for (const i of insts.slice().sort((a, b) => a.start - b.start)) {
       const pl = S.player(i.player), per = O.periodOf(O.moment(i), p.periods), tl = p.timelines.find(t => t.id === i.timeline);
       rows.push([p.title, Ozzy.sports.get(S.sport(p)).name, tl ? tl.name : '', i.code, i.start, i.end, i.end - i.start, U.fmtTime(i.start), S.clockLabel(O.moment(i), p), per ? per.name : '', i.team === 'home' ? S.teamName('home', p) : i.team === 'away' ? S.teamName('away', p) : '',
         pl ? pl.name : '', pl ? pl.number : '', S.playerLabel(i.player2), (i.labels || []).map(l => (l.group ? l.group + ': ' : '') + l.text).join(' | '), i.note || '',
-        i.loc ? i.loc.x * A0.L : null, i.loc ? i.loc.y * A0.W : null, i.loc && i.loc.x2 != null ? i.loc.x2 * A0.L : null, i.loc && i.loc.y2 != null ? i.loc.y2 * A0.W : null, S.xg(i, p)]);
+        i.loc ? i.loc.x * A0.L : null, i.loc ? i.loc.y * A0.W : null, i.loc && i.loc.x2 != null ? i.loc.x2 * A0.L : null, i.loc && i.loc.y2 != null ? i.loc.y2 * A0.W : null, S.xg(i, p), i.rate === 'bom' ? 'Bom' : i.rate === 'ruim' ? 'Ruim' : '', i.fav ? 'Sim' : '']);
     }
     return rows;
   }
@@ -384,6 +396,6 @@
       '<div class="foot">Gerado pelo OzzySportsAnalysis em ' + new Date().toLocaleString('pt-BR') + '.</div></div></body></html>';
   }
 
-  Ozzy.exporter = { exportClips, exportPlaylist, dataDialog, exportXLSX, clipsCSV, importXML, svgToPng, instRows, pickMime, render };
+  Ozzy.exporter = { exportClips, exportPlaylist, dataDialog, exportXLSX, clipsCSV, importXML, svgToPng, instRows, pickMime, toRenderItems, render };
   Ozzy.reports = { CSS, matchPDF, matchHTML, playerHTML };
 })();

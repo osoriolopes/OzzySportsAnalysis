@@ -2,7 +2,7 @@
 const { app, BrowserWindow, Menu, ipcMain, dialog, shell, session, powerSaveBlocker } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { createStreams, freeSpace, friendlyError } = require('./streams');
+const { createStreams, freeSpace, friendlyError, subfolder } = require('./streams');
 const { createConverter, needsConversion } = require('./convert');
 
 app.setName('OzzySportsAnalysis');
@@ -79,12 +79,13 @@ handle('pick-folder', async () => {
 });
 /* gravação em partes (exportação de vídeo e captura ao vivo): ver streams.js */
 const streams = createStreams();
-handle('stream-open', async (e, name, folder) => {
+handle('stream-open', async (e, name, folder, sub) => {
   name = path.basename(String(name));
   let file;
   if (folder) {
-    const dir = path.resolve(String(folder));
+    let dir = path.resolve(String(folder));
     if (dir !== path.resolve(CAPTURES) && !allowedFolders.has(dir)) throw new Error('Pasta não autorizada');
+    if (sub) dir = subfolder(dir, sub);
     fs.mkdirSync(dir, { recursive: true }); file = path.join(dir, name);
   } else {
     const ext = path.extname(name).slice(1);

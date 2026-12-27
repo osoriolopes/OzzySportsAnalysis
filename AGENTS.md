@@ -14,7 +14,7 @@ Programa de análise de vídeo esportivo: Electron 45.2.1 com JavaScript puro. N
 | `tests/` | `node --test`. Os `ui-*.test.js` abrem as telas de verdade num navegador escondido |
 | `docs/` | Decisões de cada etapa |
 
-Arquivos principais: `core/model.js` (formato da partida e limpeza de dados), `core/store.js` (estado, gravação, desfazer), `core/sports.js` (regras por esporte), `core/track.js` (cálculos do tracking), `ui/workspace.js` (tela Análise), `ui/draw.js` (desenhos), `ui/tracking.js` (seguir jogador e calibrar campo), `ui/exporter.js` e `ui/fastexport.js` (exportação).
+Arquivos principais: `core/model.js` (formato da partida e limpeza de dados), `core/store.js` (estado, gravação, desfazer), `core/sports.js` (regras por esporte), `core/track.js` (cálculos do tracking), `core/keying.js` (separa jogador e piso, para o desenho passar por trás), `ui/workspace.js` (tela Análise), `ui/draw.js` (desenhos), `ui/tracking.js` (seguir jogador e calibrar campo), `ui/exporter.js` e `ui/fastexport.js` (exportação).
 
 ## Cuidados
 

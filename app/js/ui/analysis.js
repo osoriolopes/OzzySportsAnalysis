@@ -4,7 +4,7 @@
   const { h, $, $$, I } = UI;
 
   /* ========== BUSCA ========== */
-  const find = { root: null, scope: 'atual', projects: [], f: { codes: [], labelsAll: [], labelsAny: [], labelsNone: [], players: [], teams: [], periods: [], text: '' }, labelMode: 'all', inc: [], results: [] };
+  const find = { root: null, scope: 'atual', projects: [], f: { codes: [], labelsAll: [], labelsAny: [], labelsNone: [], players: [], teams: [], periods: [], rates: [], text: '' }, labelMode: 'all', inc: [], results: [] };
   async function scopeProjects() {
     if (find.scope === 'atual') return S.project ? [S.project] : [];
     if (find.scope === 'todas') return S.allProjects();
@@ -64,7 +64,7 @@
     box.innerHTML = '<table class="t"><thead><tr>' + (multi ? '<th>Partida</th>' : '') + '<th>Tempo</th><th>Código</th><th>Jogador</th><th>Labels</th><th>Nota</th></tr></thead><tbody></tbody></table>';
     const tb = $('tbody', box);
     find.results.slice(0, 1000).forEach(({ p, i }, n) => {
-      const tr = h('<tr class="click">' + (multi ? '<td class="small">' + U.esc(p.title) + '</td>' : '') + '<td class="num">' + S.clockLabel(O.moment(i), p) + '</td><td><i class="swatch" style="background:' + M.rowColor(p, i.code) + '"></i> ' + U.esc(i.code) + '</td><td>' + U.esc(S.playerLabel(i.player)) + (i.player2 ? ' → ' + U.esc(S.playerLabel(i.player2)) : '') + '</td><td class="small">' + U.esc((i.labels || []).map(l => l.text).join(', ')) + '</td><td class="small muted">' + U.esc(i.note || '') + '</td></tr>');
+      const tr = h('<tr class="click">' + (multi ? '<td class="small">' + U.esc(p.title) + '</td>' : '') + '<td class="num">' + S.clockLabel(O.moment(i), p) + '</td><td><i class="swatch" style="background:' + M.rowColor(p, i.code) + '"></i> ' + U.esc(i.code) + ' ' + UI.rateMarks(i) + '</td><td>' + U.esc(S.playerLabel(i.player)) + (i.player2 ? ' → ' + U.esc(S.playerLabel(i.player2)) : '') + '</td><td class="small">' + U.esc((i.labels || []).map(l => l.text).join(', ')) + '</td><td class="small muted">' + U.esc(i.note || '') + '</td></tr>');
       tr.onclick = () => Ozzy.player.clipViewer(findClips().slice(n).concat(findClips().slice(0, n)), 'Busca');
       tb.appendChild(tr);
     });
@@ -79,11 +79,12 @@
         '<input class="input" data-text placeholder="Texto em notas, códigos, labels"><div><h3>Códigos</h3><div class="grp fcodes"></div></div>' +
         '<div><div class="row"><h3 style="flex:1">Labels</h3><span class="seg"><button data-lm="all" title="O lance precisa ter todos os labels incluídos">todos</button><button data-lm="any" title="Basta ter um dos labels incluídos">qualquer</button></span></div><div class="grp flabels" style="margin-top:6px"></div></div>' +
         '<div><h3>Jogadores</h3><div class="grp fplayers"></div></div><div class="grid2"><div><h3>Equipe</h3><div class="grp fteams"></div></div><div><h3>Período</h3><div class="grp fper"></div></div></div>' +
-        '<button class="btn sm" data-clear>Limpar filtros</button></div><div><div class="row" style="margin-bottom:8px"><b class="fcount"></b></div><div class="fres card" style="padding:0;overflow:auto;max-height:calc(100vh - 200px)"></div></div></div></div>';
+        '<div><h3>Avaliação</h3><div class="row" style="margin-top:6px">' + UI.rateButtons(() => false, 'frate') + '</div></div><button class="btn sm" data-clear>Limpar filtros</button></div><div><div class="row" style="margin-bottom:8px"><b class="fcount"></b></div><div class="fres card" style="padding:0;overflow:auto;max-height:calc(100vh - 200px)"></div></div></div></div>';
       $$('[data-sc]', el).forEach(b => b.onclick = () => { find.scope = b.dataset.sc; $$('[data-sc]', el).forEach(x => x.setAttribute('aria-pressed', x === b)); renderFind(); });
       $$('[data-lm]', el).forEach(b => b.onclick = () => { find.labelMode = b.dataset.lm; $$('[data-lm]', el).forEach(x => x.setAttribute('aria-pressed', x === b)); runFind(); });
+      $$('[data-frate]', el).forEach(b => b.onclick = () => { const l = find.f.rates, k = l.indexOf(b.dataset.frate); k < 0 ? l.push(b.dataset.frate) : l.splice(k, 1); b.setAttribute('aria-pressed', k < 0); runFind(); });
       $('[data-text]', el).oninput = U.debounce(e => { find.f.text = e.target.value; runFind(); }, 200);
-      $('[data-clear]', el).onclick = () => { find.f = { codes: [], labelsAll: [], labelsAny: [], labelsNone: [], players: [], teams: [], periods: [], text: '' }; find.inc = []; $('[data-text]', el).value = ''; renderFind(); };
+      $('[data-clear]', el).onclick = () => { find.f = { codes: [], labelsAll: [], labelsAny: [], labelsNone: [], players: [], teams: [], periods: [], rates: [], text: '' }; $$('[data-frate]', el).forEach(b => b.setAttribute('aria-pressed', false)); find.inc = []; $('[data-text]', el).value = ''; renderFind(); };
       $('[data-play]', el).onclick = () => Ozzy.player.clipViewer(findClips(), 'Busca');
       $('[data-pl]', el).onclick = () => Ozzy.playlists.addClips(findClips(), 'Busca');
       $('[data-csv]', el).onclick = () => Ozzy.exporter.clipsCSV(findClips(), 'busca');

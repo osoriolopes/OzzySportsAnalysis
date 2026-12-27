@@ -47,7 +47,7 @@
       this.sources.forEach((s, i) => {
         const a = h('<div class="angle"><span class="tag">' + U.esc(s.name || ('Ângulo ' + (i + 1))) + '</span></div>');
         const v = document.createElement('video');
-        v.preload = 'auto'; v.playsInline = true; v.muted = i !== 0; v.defaultPlaybackRate = v.playbackRate = this._rate; /* a velocidade escolhida vale para o vídeo novo */ v.src = B.fileUrl(s.path);
+        v.preload = 'auto'; v.playsInline = true; v.crossOrigin = 'anonymous'; /* deixa ler a imagem (desenho atrás do jogador) */ v.muted = i !== 0; v.defaultPlaybackRate = v.playbackRate = this._rate; /* a velocidade escolhida vale para o vídeo novo */ v.src = B.fileUrl(s.path);
         v.addEventListener('loadedmetadata', () => {
           if (!isFinite(v.duration)) { // WebM gravado ao vivo não informa a duração: força o cálculo e só volta quando ela for real
             const fix = () => {
@@ -60,7 +60,7 @@
           } else if (i === 0) { if (keepT) v.currentTime = keepT; this.emit('meta'); }
           this.emit('resize');
         });
-        v.addEventListener('error', () => this.emit('error', { index: i, path: s.path, name: s.name }));
+        v.addEventListener('error', () => { if (v.crossOrigin != null) { v.removeAttribute('crossorigin'); v.src = B.fileUrl(s.path); return; } this.emit('error', { index: i, path: s.path, name: s.name }); }); // a leitura da imagem pode ser o que impede: tenta sem ela antes de avisar
         v.addEventListener('play', () => { if (i === 0) this.emit('state'); this._detectFps(i, v); });
         v.addEventListener('pause', () => i === 0 && this.emit('state'));
         v.addEventListener('ended', () => i === 0 && this.emit('ended'));

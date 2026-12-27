@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld('ozzyNative', {
   dataGet: n => inv('data-get', n), dataRecovered: () => inv('data-recovered'), dataSet: (n, o) => inv('data-set', n, o), dataDelete: n => inv('data-delete', n), dataList: p => inv('data-list', p),
   openFile: (kind, multi) => inv('open-file', kind, multi), readText: p => inv('read-text', p), readDataURL: p => inv('read-dataurl', p), exists: p => inv('exists', p),
   saveFile: (name, bytes) => inv('save-file', name, bytes), pickFolder: () => inv('pick-folder'),
-  streamOpen: (name, folder) => inv('stream-open', name, folder), streamWrite: (id, bytes, pos) => inv('stream-write', id, bytes, pos), streamClose: id => inv('stream-close', id), streamAbort: id => inv('stream-abort', id), streamReset: id => inv('stream-reset', id),
+  streamOpen: (name, folder, sub) => inv('stream-open', name, folder, sub), streamWrite: (id, bytes, pos) => inv('stream-write', id, bytes, pos), streamClose: id => inv('stream-close', id), streamAbort: id => inv('stream-abort', id), streamReset: id => inv('stream-reset', id),
   freeSpace: folder => inv('free-space', folder), keepAwake: (reason, on) => inv('keep-awake', reason, on),
   videoOpen: p => inv('video-open', p), videoRead: (id, pos, len) => inv('video-read', id, pos, len), videoClose: id => inv('video-close', id),
   convertVideo: p => inv('convert-video', p), convertCancel: () => inv('convert-cancel'),

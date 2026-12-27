@@ -71,3 +71,9 @@ test('recomeçar: o arquivo aberto fica vazio e recebe a gravação nova desde o
   await s.write(id, new Uint8Array(500).fill(1)); await s.reset(id); await s.write(id, new Uint8Array(200).fill(2)); await s.write(id, Uint8Array.of(9), 3);
   assert.equal(await s.close(id), f); const b = fs.readFileSync(f); assert.equal(b.length, 200); assert.deepEqual([...b.subarray(0, 5)], [2, 2, 2, 9, 2]);
 });
+
+test('pasta por tipo de lance: nome válido no Windows e sempre dentro da pasta escolhida', () => {
+  const { subfolder } = require('../electron/streams.js'), root = path.join(os.tmpdir(), 'saida'), n = s => path.basename(subfolder(root, s));
+  assert.equal(n('Finalização'), 'Finalização'); assert.equal(n('Escanteio: curto?'), 'Escanteio curto'); assert.equal(n('Gol. '), 'Gol'); assert.equal(n('CON'), 'CON_'); assert.equal(n('aux.x'), 'aux.x_');
+  for (const s of ['..', '../../fora', '..\\..\\fora', 'C:\\Windows', '/etc', 'a/b', '', '   ', '.', '\u0000x', 'x'.repeat(300)]) { const d = subfolder(root, s); assert.equal(path.dirname(d), root, JSON.stringify(s)); assert.ok(n(s).length > 0 && n(s).length <= 80); }
+});

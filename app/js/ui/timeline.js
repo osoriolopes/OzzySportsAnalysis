@@ -281,6 +281,7 @@
               cur.end = Math.max(cur.end, real.end);
               for (const l of real.labels || []) if (!cur.labels.find(x => x.text === l.text && x.group === l.group)) cur.labels.push(l);
               if (real.note) cur.note = [cur.note, real.note].filter(Boolean).join(' / ');
+              if (!cur.rate && real.rate) cur.rate = real.rate; if (real.fav) cur.fav = true;
               pr.instances = pr.instances.filter(x => x.id !== real.id);
             } else cur = real;
           }

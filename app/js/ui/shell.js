@@ -43,6 +43,8 @@
     eraser: P('<path d="M16 3l5 5-11 11H5l-2-2z"/><path d="M9 8l7 7M5 19h16"/>'),
     more: P('<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>'),
     folder: P('<path d="M3 6h6l2 2h10v11H3z"/>'), pdf: P('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 14h6M9 17h4"/>'),
+    up: P('<path d="M7 11l4-8a2.5 2.5 0 0 1 2.5 2.5V9H19a2 2 0 0 1 2 2.3l-1.2 7A2 2 0 0 1 17.8 20H7z"/><path d="M3 11h4v9H3z"/>'), down: P('<path d="M17 13l-4 8a2.5 2.5 0 0 1-2.5-2.5V15H5a2 2 0 0 1-2-2.3l1.2-7A2 2 0 0 1 6.2 4H17z"/><path d="M17 4h4v9h-4z"/>'),
+    star: P('<path d="M12 3.5l2.6 5.400 5.900.8-4.300 4.100 1 5.900-5.200-2.800-5.200 2.800 1-5.900-4.300-4.100 5.900-.8z"/>'),
     clock: P('<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/>'), layout: P('<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M12 4v16M3 12h18"/>'),
     detach: P('<rect x="3" y="7" width="13" height="13" rx="1"/><path d="M10 3h11v11M21 3l-8 8"/>'), full: P('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
     merge: P('<path d="M6 4v5a6 6 0 0 0 6 6h0a6 6 0 0 1 6 6M18 4v5"/>'), flag: P('<path d="M5 21V4M5 4h12l-2 4 2 4H5"/>'),
@@ -182,5 +184,11 @@
     if (v.show) await v.show(arg);
   }
 
-  Ozzy.ui = { I, h, $, $$, toast, attempt, saveFile, printPDF, modal, confirmBox, promptBox, ctxMenu, donate, registerView, go, buildRail, updateRail, current: () => current, views, PIX };
+  /* avaliação do lance: os mesmos três botões na aba Lance, na lista e na Busca */
+  const RATES = [['bom', 'up', 'Bom'], ['ruim', 'down', 'Ruim'], ['fav', 'star', 'Favorito']];
+  /** on(chave) diz se está ligado; attr: data-rate (avalia) ou data-frate (filtra) */
+  const rateButtons = (on, attr) => RATES.map(([k, ic, t]) => '<button class="btn ghost icon sm rt-' + k + '" data-' + (attr || 'rate') + '="' + k + '" title="' + (attr ? 'Mostrar só: ' + t.toLowerCase() : t) + '" aria-label="' + (attr ? 'Mostrar só: ' + t.toLowerCase() : t) + '" aria-pressed="' + !!on(k) + '">' + I[ic] + '</button>').join('');
+  const rateMarks = i => RATES.filter(([k]) => k === 'fav' ? i.fav : i.rate === k).map(([k, ic, t]) => '<span class="rtm rt-' + k + '" title="' + t + '">' + I[ic] + '</span>').join('');
+
+  Ozzy.ui = { I, h, $, $$, rateButtons, rateMarks, toast, attempt, saveFile, printPDF, modal, confirmBox, promptBox, ctxMenu, donate, registerView, go, buildRail, updateRail, current: () => current, views, PIX };
 })();

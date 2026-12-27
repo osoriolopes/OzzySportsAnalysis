@@ -3,6 +3,7 @@
   const U = Ozzy.util, UI = Ozzy.ui, S = Ozzy.store, M = Ozzy.model, O = Ozzy.ops, B = Ozzy.bridge, SP = Ozzy.sports;
   const { h, $, $$, I } = UI;
   let root, player, tl, panel, layer, drawTools, transportEl, sideTab = 'code', queue = null, listFilter = '';
+  const listRates = [], picked = new Set(); let pickedOf = '', lastPick = null; // filtro por avaliação e lances marcados na lista
 
   const W = {
     get player() { return player; },
@@ -79,7 +80,7 @@
     player.on('state', saveClock); player.on('clockclick', adjustClock);
     S.addGuard(() => { saveClock(); return true; }); // antes de trocar de partida ou fechar
     let lastSig = '', beats = 0;
-    setInterval(() => { if (!detached || !player) return; const vis = layer.visibleList(); const sig = vis.map(d => d.id + ':' + d.pts.join(';') + d.color + d.width + (d.text || '') + (d.until || '') + '/' + (d.rev || 0) + (d.mov || '') + !!d.meas + (d.trk ? JSON.stringify(d.trk).length : '')).join('|'); const msg = { t: player.time() };
+    setInterval(() => { if (!detached || !player) return; const vis = layer.visibleList(); const sig = vis.map(d => d.id + ':' + d.pts.join(';') + d.color + d.width + (d.text || '') + (d.until || '') + '/' + (d.rev || 0) + (d.mov || '') + !!d.meas + !!d.behind + (d.trk ? JSON.stringify(d.trk).length : '')).join('|'); const msg = { t: player.time() };
       if (sig !== lastSig || ++beats % 10 === 0) { lastSig = sig; msg.drawings = vis.map(d => d.tool === 'tag' && !d.text ? Object.assign({}, d, { text: S.playerLabel(d.player) || 'Jogador' }) : d); } // desenhos quando mudam e 1 vez por segundo (a outra janela pode ainda estar abrindo quando o primeiro sai)
       Object.assign(msg, { playing: player.playing(), rate: player.rate(), src: player.sources[player.active] ? B.fileUrl(player.sources[player.active].path) : '', offset: player.active ? (player.sources[player.active].offset || 0) : 0 }); B.send('player-sync', msg); }, 100);
   }
@@ -304,6 +305,7 @@
     if (S.sport(p) === 'basquete' && i.loc) { const sh = SP.shotOf(i, S.ctx(p)); if (sh && sh.kind !== 'ft') { const z = SP.basketZone(i.loc, S.rules(p)); if (z.three !== (sh.kind === '3')) warnLoc = ' <b style="color:var(--danger)">o local indica ' + (z.three ? '3' : '2') + ' pontos</b>'; else warnLoc = ' · ' + SP.ZONE_NAMES[z.zone]; } }
     if (S.sport(p) === 'volei' && i.loc) { const z = SP.volleyZone(i.loc.x, i.loc.y); warnLoc = ' · zona ' + z.zone + (i.loc.x2 != null ? ' → ' + SP.volleyZone(i.loc.x2, i.loc.y2).zone : ''); }
     box.innerHTML = '<div class="insp"><h3><i class="swatch" style="background:' + col + '"></i><span style="flex:1">' + U.esc(i.code) + '</span><span class="num muted small">' + S.clockLabel(O.moment(i), p) + '</span></h3>' +
+      '<div class="row rates">' + UI.rateButtons(k => k === 'fav' ? i.fav : i.rate === k) + '</div>' +
       '<div class="row"><button class="btn sm" data-play>' + I.play + 'Reproduzir</button><button class="btn sm" data-pl>' + I.list + 'Playlist</button><button class="btn sm" data-exp>' + I.film + 'Exportar</button><span class="spacer"></span><button class="btn ghost icon sm" data-dup title="Duplicar">' + I.copy + '</button><button class="btn ghost icon sm danger" data-del title="Excluir (Delete)">' + I.trash + '</button></div>' +
       '<label class="f"><span>Código (linha)</span><input class="input" name="code" list="dl-codes" value="' + U.esc(i.code) + '"><datalist id="dl-codes">' + p.rows.map(r => '<option value="' + U.esc(r.code) + '">').join('') + '</datalist></label>' +
       '<div class="times"><label class="f"><span>Início</span><input class="input" name="start" value="' + U.fmtTime(i.start) + '"></label><label class="f"><span>Fim</span><input class="input" name="end" value="' + U.fmtTime(i.end) + '"></label><label class="f"><span>Duração</span><input class="input" disabled value="' + U.fmtNum(i.end - i.start, 1) + ' s"></label></div>' +
@@ -329,6 +331,7 @@
     if (!(i.labels || []).length) lb.innerHTML = '<span class="small muted">Sem labels</span>';
     const addL = () => { const v = g('newlabel').value.trim(); if (!v) return; const [a, b2] = v.includes('|') ? v.split('|') : ['', v]; upd('Label', () => { i.labels = i.labels || []; if (!i.labels.find(l => l.text === b2.trim() && (l.group || '') === a.trim())) i.labels.push({ group: a.trim(), text: b2.trim() }); }); };
     $('[data-addl]', box).onclick = addL; g('newlabel').onkeydown = e => { if (e.key === 'Enter') addL(); };
+    $$('[data-rate]', box).forEach(b => b.onclick = () => rate([i], b.dataset.rate));
     $('[data-play]', box).onclick = () => player.playRange(i.start, i.end);
     $('[data-pl]', box).onclick = () => Ozzy.playlists.addClips(Ozzy.player.clipsFrom([i]));
     $('[data-exp]', box).onclick = () => Ozzy.exporter.exportClips(Ozzy.player.clipsFrom([i]), i.code);
@@ -341,24 +344,53 @@
     updInspTime();
   }
   function updInspTime() { const el = $('.tab-insp [data-now]', root); if (el) el.textContent = 'Vídeo em ' + U.fmtTime(player.time()); }
+  function rate(insts, what) {
+    S.mutate(insts.length > 1 ? 'Avaliar ' + insts.length + ' lances' : 'Avaliar lance', () => M.rate(insts, what));
+  }
   function renderList() {
     const box = $('.tab-list', root), p = S.project;
-    box.innerHTML = '<div style="padding:8px 10px;border-bottom:1px solid var(--line)" class="row"><input class="input" placeholder="Filtrar por código, jogador, label ou nota" value="' + U.esc(listFilter) + '"><button class="btn sm" data-q title="Reproduzir os filtrados">' + I.play + '</button></div><div class="ilist" style="padding:6px;display:flex;flex-direction:column;gap:2px"></div>';
-    const inp = $('input', box);
-    const items = () => O.query(S.activeInstances(p), { text: listFilter }, S.ctx());
+    if (pickedOf !== p.id) { pickedOf = p.id; picked.clear(); lastPick = null; }
+    box.innerHTML = '<div class="lhead"><div class="row"><input class="input" placeholder="Filtrar por código, jogador, label ou nota" value="' + U.esc(listFilter) + '"><button class="btn sm" data-q title="Reproduzir os filtrados">' + I.play + '</button></div>' +
+      '<div class="row"><label class="chk small"><input type="checkbox" data-allsel> <span data-n></span></label><span class="spacer"></span><span class="small muted">Só</span>' + UI.rateButtons(k => listRates.includes(k), 'frate') + '</div>' +
+      '<div class="lacts row wrap hidden"><b class="small" data-c></b><span class="spacer"></span>' + UI.rateButtons(() => false) + '<button class="btn sm" data-play>' + I.play + 'Tocar</button><button class="btn sm" data-pl>' + I.list + 'Playlist</button><button class="btn sm" data-exp>' + I.film + 'Exportar</button><button class="btn ghost icon sm" data-none title="Desmarcar todos" aria-label="Desmarcar todos">' + I.close + '</button></div></div>' +
+      '<div class="ilist" style="padding:6px;display:flex;flex-direction:column;gap:2px"></div>';
+    const inp = $('input', box), acts = $('.lacts', box), all = $('[data-allsel]', box);
+    const items = () => O.query(S.activeInstances(p), { text: listFilter, rates: listRates }, S.ctx());
+    const chosen = () => S.activeInstances(p).filter(i => picked.has(i.id)).sort((a, b) => a.start - b.start);
+    /** atualiza as marcas e a barra de ações; marcados que o filtro esconde continuam valendo, e a barra diz quantos são */
+    const sync = () => {
+      const list = chosen(), arr = items(), seen = arr.filter(i => picked.has(i.id)).length, out = list.length - seen; picked.clear(); list.forEach(i => picked.add(i.id)); // excluído ou de outra timeline sai
+      $$('.pli', box).forEach(e => { $('input', e).checked = picked.has(e.dataset.id); });
+      all.checked = arr.length > 0 && seen === arr.length; all.indeterminate = seen > 0 && seen < arr.length; all.disabled = !arr.length; $('[data-n]', box).textContent = arr.length + (arr.length === 1 ? ' lance' : ' lances');
+      acts.classList.toggle('hidden', !list.length); $('[data-c]', acts).textContent = list.length + (list.length === 1 ? ' marcado' : ' marcados') + (out ? ' (' + out + ' fora do filtro)' : '');
+      $$('[data-rate]', acts).forEach(b => { const k = b.dataset.rate; b.setAttribute('aria-pressed', list.length > 0 && list.every(i => k === 'fav' ? i.fav : i.rate === k)); });
+    };
+    all.onclick = () => { const arr = items(), on = !arr.every(i => picked.has(i.id)); arr.forEach(i => on ? picked.add(i.id) : picked.delete(i.id)); sync(); };
+    $$('[data-frate]', box).forEach(b => b.onclick = () => { const k = b.dataset.frate, n = listRates.indexOf(k); n < 0 ? listRates.push(k) : listRates.splice(n, 1); b.setAttribute('aria-pressed', n < 0); fill(); });
+    $$('[data-rate]', acts).forEach(b => b.onclick = () => rate(chosen(), b.dataset.rate));
+    $('[data-play]', acts).onclick = () => playQueue(chosen(), 'Lances marcados');
+    $('[data-pl]', acts).onclick = () => Ozzy.playlists.addClips(Ozzy.player.clipsFrom(chosen()));
+    $('[data-exp]', acts).onclick = () => { const l = chosen(); Ozzy.exporter.exportClips(Ozzy.player.clipsFrom(l), l.every(i => i.code === l[0].code) ? l[0].code : p.title); };
+    $('[data-none]', acts).onclick = () => { picked.clear(); sync(); };
     const fill = () => {
       const l = $('.ilist', box), arr = items();
       l.innerHTML = arr.length ? '' : '<p class="muted small" style="padding:10px">Nenhum lance.</p>';
       for (const i of arr.slice(0, 600)) {
-        const it = h('<div class="pli" data-id="' + i.id + '" style="grid-template-columns:48px 4px 1fr auto"><span class="num small">' + S.clockLabel(O.moment(i), p) + '</span><i class="swatch" style="background:' + M.rowColor(p, i.code, S.dash) + ';width:4px;height:26px"></i><div style="min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + U.esc(i.code) + (i.player ? ' <span class="muted">· ' + U.esc(S.playerLabel(i.player)) + '</span>' : '') + '</div><div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + U.esc([(i.labels || []).map(x => x.text).join(', '), i.note].filter(Boolean).join(' — ')) + '</div></div><span class="small muted">' + (i.team === 'home' ? U.esc((S.team(p.homeTeamId) || {}).short || 'C') : i.team === 'away' ? U.esc((S.team(p.awayTeamId) || {}).short || 'V') : '') + '</span></div>');
+        const it = h('<div class="pli" data-id="' + i.id + '" style="grid-template-columns:16px 48px 4px 1fr auto"><input type="checkbox" aria-label="Marcar ' + U.esc(i.code) + '"><span class="num small">' + S.clockLabel(O.moment(i), p) + '</span><i class="swatch" style="background:' + M.rowColor(p, i.code, S.dash) + ';width:4px;height:26px"></i><div style="min-width:0"><div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + U.esc(i.code) + (i.player ? ' <span class="muted">· ' + U.esc(S.playerLabel(i.player)) + '</span>' : '') + '</div><div class="sub" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + U.esc([(i.labels || []).map(x => x.text).join(', '), i.note].filter(Boolean).join(' — ')) + '</div></div><span class="small muted">' + UI.rateMarks(i) + (i.team === 'home' ? U.esc((S.team(p.homeTeamId) || {}).short || 'C') : i.team === 'away' ? U.esc((S.team(p.awayTeamId) || {}).short || 'V') : '') + '</span></div>');
         it.onclick = () => { S.select(i.id); player.seek(i.start); };
         it.ondblclick = () => player.playRange(i.start, i.end);
+        const ck = $('input', it); ck.ondblclick = e => e.stopPropagation();
+        ck.onclick = e => { // Shift marca (ou desmarca) do último clicado até aqui
+          e.stopPropagation(); const on = !picked.has(i.id), a = e.shiftKey ? arr.findIndex(x => x.id === lastPick) : -1, b = arr.indexOf(i);
+          for (const x of a < 0 ? [i] : arr.slice(Math.min(a, b), Math.max(a, b) + 1)) on ? picked.add(x.id) : picked.delete(x.id);
+          lastPick = i.id; sync();
+        };
         l.appendChild(it);
       }
-      markList();
+      sync(); markList();
     };
     inp.oninput = () => { listFilter = inp.value; fill(); };
-    $('[data-q]', box).onclick = () => playQueue(items(), listFilter ? 'Filtro: ' + listFilter : 'Todos os lances');
+    $('[data-q]', box).onclick = () => playQueue(items(), listFilter ? 'Filtro: ' + listFilter : listRates.length ? 'Lances filtrados' : 'Todos os lances');
     fill();
   }
   function markList() { $$('.tab-list .pli', root).forEach(e => e.classList.toggle('on', e.dataset.id === S.selectedId)); }
@@ -383,7 +415,7 @@
     if (v) { player.pause(); UI.toast('Modo desenho: o vídeo pausa. Desenhos ficam visíveis por alguns segundos a partir deste ponto.'); }
   }
   function snapshot() {
-    const c = player.snapshot((ctx, W2, H2, v) => { const t = layer.frameTime(); for (const d of layer.visibleList()) Ozzy.draw.render(ctx, d, W2, H2, v, { t }); });
+    const c = player.snapshot((ctx, W2, H2, v) => { const t = layer.frameTime(); for (const d of layer.visibleList()) Ozzy.draw.render(ctx, d, W2, H2, v, { t, fine: true }); });
     c.toBlob(b => UI.saveFile(U.slug(S.project.title) + '-' + U.fmtTime(player.time(), { noDec: true }).replace(/:/g, '-') + '.png', b), 'image/png');
   }
   let detached = false;

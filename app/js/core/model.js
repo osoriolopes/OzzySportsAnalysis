@@ -107,7 +107,7 @@
   function defaultSettings() {
     return {
       theme: 'dark', skipShort: 2, skipLong: 10, defaultLead: 5, defaultLag: 5,
-      autoBackup: true, autosaveMs: 1500, exportQuality: 'alta', exportAudio: true,
+      autoBackup: true, autosaveMs: 1500, exportQuality: 'alta', exportAudio: true, exportNote: false, presentNote: false,
       okLabels: ['Certo'], badLabels: ['Errado'], normalizeSides: true,
       xgCodes: ['Finalização', 'Gol', 'Pênalti'], passCodes: ['Passe progressivo', 'Passe entrelinhas', 'Passe decisivo', 'Saída curta', 'Inversão', 'Cruzamento'],
       fieldGrid: { cols: 6, rows: 4 }
@@ -131,6 +131,11 @@
     return Object.assign({ id: U.uid('in'), code: '', start: 0, end: 1, t: null, team: '', player: '', player2: '', labels: [], note: '', loc: null, timeline: '', drawings: [], created: Date.now() }, o || {});
   }
 
+  /** avaliação do lance (ou de vários): 'bom' e 'ruim' se excluem, 'fav' é à parte; se todos já têm, tira. Lance sem avaliação não guarda o campo */
+  function rate(insts, what) {
+    const l = [].concat(insts), all = l.length > 0 && l.every(i => what === 'fav' ? i.fav : i.rate === what);
+    for (const i of l) { if (what === 'fav') { if (all) delete i.fav; else i.fav = true; } else if (all) delete i.rate; else i.rate = what; }
+  }
   function rowColor(project, code, dash) {
     const r = (project.rows || []).find(r => r.code === code);
     if (r) return r.color;
@@ -207,6 +212,7 @@
       i.code = String(i.code || 'Sem código'); i.start = +i.start || 0; i.end = +i.end || 0;
       i.labels = (Array.isArray(i.labels) ? i.labels : []).filter(l => l && l.text != null).map(l => ({ group: String(l.group || ''), text: String(l.text) }));
       i.note = i.note == null ? '' : String(i.note);
+      if (i.rate !== 'bom' && i.rate !== 'ruim') delete i.rate; if (i.fav) i.fav = true; else delete i.fav;
       i.drawings = (Array.isArray(i.drawings) ? i.drawings : []).map(sanitizeDrawing).filter(Boolean);
       if (i.loc && typeof i.loc === 'object') { for (const k of ['x', 'y', 'x2', 'y2']) if (k in i.loc) i.loc[k] = Math.min(1, Math.max(0, +i.loc[k] || 0)); } else i.loc = null;
       return normInstance(i, 0);
@@ -249,5 +255,5 @@
     return out;
   }
 
-  return { dashboardFor, sanitizeRules, mergeRoster, moveInstance, sanitizeTeam, sanitizeDashboard, sanitizeDrawing, sanitizeProject, sanitizePlaylist, PALETTE, newProject, newTeam, newPlayer, defaultTeams, defaultDashboard, defaultSettings, normInstance, newInstance, rowColor, ensureRow };
+  return { dashboardFor, sanitizeRules, mergeRoster, moveInstance, sanitizeTeam, sanitizeDashboard, sanitizeDrawing, sanitizeProject, sanitizePlaylist, PALETTE, newProject, newTeam, newPlayer, defaultTeams, defaultDashboard, defaultSettings, normInstance, newInstance, rate, rowColor, ensureRow };
 });

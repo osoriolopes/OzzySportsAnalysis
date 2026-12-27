@@ -108,7 +108,8 @@
   }
 
   /* ---------- busca ---------- */
-  /** filter: {codes, labelsAll, labelsAny, labelsNone, players, teams, periods, text, timeline, located} */
+  /** filter: {codes, labelsAll, labelsAny, labelsNone, players, teams, periods, rates, text, timeline, located}
+   *  rates: 'bom', 'ruim' (basta um) e 'fav' (soma com os outros) */
   function query(instances, filter, ctx) {
     const f = filter || {}; ctx = ctx || {};
     const txt = (f.text || '').trim().toLowerCase();
@@ -122,6 +123,7 @@
       if (f.teams && f.teams.length && f.teams.indexOf(i.team || '') < 0) return false;
       if (f.periods && f.periods.length && f.periods.indexOf(periodIndex(moment(i), ctx.periods)) < 0) return false;
       if (f.located && !i.loc) return false;
+      if (f.rates && f.rates.length) { const r = f.rates.filter(x => x !== 'fav'); if (r.length && r.indexOf(i.rate) < 0) return false; if (r.length < f.rates.length && !i.fav) return false; }
       if (txt) {
         const hay = [i.code, i.note, ...(i.labels || []).map(l => l.text), ctx.playerName ? ctx.playerName(i.player) : ''].join(' ').toLowerCase();
         if (hay.indexOf(txt) < 0) return false;

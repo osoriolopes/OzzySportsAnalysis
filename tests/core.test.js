@@ -351,3 +351,38 @@ test('ids vindos de arquivo importado são limpos (não quebram seletores)', () 
   assert.equal(p.id, 'px'); assert.equal(p.instances[0].id, 'ab'); assert.equal(p.instances[0].player, 'pl1');
   assert.equal(p.timelines[0].id, 't1'); assert.equal(p.activeTimeline, 't1');
 });
+
+test('avaliação: bom e ruim se excluem, favorito é independente, clicar de novo tira', () => {
+  const i = M.newInstance({ code: 'Gol' });
+  M.rate(i, 'bom'); assert.equal(i.rate, 'bom');
+  M.rate(i, 'fav'); assert.deepEqual([i.rate, i.fav], ['bom', true]);
+  M.rate(i, 'ruim'); assert.deepEqual([i.rate, i.fav], ['ruim', true]);
+  M.rate(i, 'ruim'); assert.deepEqual([i.rate, i.fav], [undefined, true]);
+  M.rate(i, 'fav'); assert.equal(i.fav, undefined);
+});
+test('avaliação de vários lances: marca todos; só tira quando todos já têm', () => {
+  const l = [M.newInstance({ rate: 'bom' }), M.newInstance({ rate: 'ruim' }), M.newInstance({})];
+  M.rate(l, 'bom'); assert.deepEqual(l.map(i => i.rate), ['bom', 'bom', 'bom']);
+  M.rate(l, 'bom'); assert.deepEqual(l.map(i => i.rate), [undefined, undefined, undefined]);
+});
+test('busca por avaliação', () => {
+  const s = sample(); s[0].rate = 'bom'; s[1].rate = 'ruim'; s[1].fav = true; s[2].fav = true;
+  const q = f => O.query(s, f).map(i => i.id);
+  assert.deepEqual(q({ rates: ['bom'] }), ['a']); assert.deepEqual(q({ rates: ['bom', 'ruim'] }), ['a', 'b']);
+  assert.deepEqual(q({ rates: ['fav'] }), ['b', 'c']); assert.deepEqual(q({ rates: ['ruim', 'fav'] }), ['b'], 'favorito soma com bom/ruim');
+  assert.equal(q({ rates: [] }).length, 6);
+});
+test('avaliação vinda de arquivo é conferida; partida antiga continua sem avaliação', () => {
+  const p = M.sanitizeProject({ id: 'p', instances: [{ id: 'a', code: 'X', start: 0, end: 1, rate: '<b>', fav: 'sim' }, { id: 'b', code: 'X', start: 0, end: 1, rate: 'ruim', fav: true }, { id: 'c', code: 'X', start: 0, end: 1 }] });
+  assert.deepEqual(p.instances.map(i => [i.rate, i.fav]), [[undefined, true], ['ruim', true], [undefined, undefined]]);
+  assert.ok(!('rate' in p.instances[2]) && !('fav' in p.instances[2]));
+});
+
+test('nota no vídeo: quebra em linhas que cabem e corta com reticências', () => {
+  const m = s => s.length; // cada letra vale 1
+  assert.deepEqual(U.wrapText('bola nas costas do lateral', 10, m, 4), ['bola nas', 'costas do', 'lateral']);
+  assert.deepEqual(U.wrapText('um\ndois  três', 20, m, 4), ['um', 'dois três']);
+  assert.deepEqual(U.wrapText('aa bb cc dd ee ff', 5, m, 2), ['aa bb', 'cc…']);
+  assert.deepEqual(U.wrapText('palavracompridademais', 8, m, 4), ['palavrac', 'ompridad', 'emais']);
+  assert.deepEqual(U.wrapText('  \n ', 8, m, 4), []);
+});

@@ -50,6 +50,11 @@ ui('fila de lances: um lance que vai até o fim do vídeo passa para o próximo'
   await pg.eval(() => { const S = Ozzy.store, d = Ozzy.workspace.player.duration(); S.instance('f').end = d + 0.02; Ozzy.workspace.playQueue([S.instance('f'), S.instance('p')], 'x'); });
   await pg.wait(() => Ozzy.store.selectedId === 'p', 5000);
 });
+ui('vídeo que só abre sem a permissão de leitura: abre assim mesmo; se falhar de novo, avisa', async pg => {
+  await pg.match({ videos: ['a.mp4'] }); assert.equal(await pg.eval(() => Ozzy.workspace.player.master.crossOrigin), 'anonymous');
+  await pg.eval(async () => { const v = Ozzy.workspace.player.master; window.__err = 0; Ozzy.workspace.player.on('error', () => { __err++; }); const ok = new Promise(r => v.addEventListener('loadeddata', r, { once: true })); v.dispatchEvent(new Event('error')); await ok; });
+  assert.deepEqual(await pg.eval(() => [Ozzy.workspace.player.master.crossOrigin, __err]), [null, 0]); assert.equal(await pg.eval(() => { Ozzy.workspace.player.master.dispatchEvent(new Event('error')); return __err; }), 1);
+});
 ui('visualizador de lances diz quando o vídeo não abre', async pg => {
   await pg.match({ videos: ['a.mp4'], insts: [GOL] });
   await pg.eval(u => { const S = Ozzy.store; S.project.videos[0].path = u + '/media/sumiu.mp4'; Ozzy.player.clipViewer(Ozzy.player.clipsFrom(S.project.instances), 'x'); }, pg.url);

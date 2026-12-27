@@ -211,7 +211,7 @@
   /* ---------- modo apresentação ---------- */
   function present() {
     if (!cur || !cur.items.length) return UI.toast('Escolha uma playlist com itens');
-    const el = h('<div class="present"><div class="stagebox"></div><div class="cap"><div style="flex:1"><b></b><div class="small" data-sub style="opacity:.8"></div></div><span class="num small" data-n></span><button class="btn sm" data-draw>' + I.edit + 'Desenhar</button><button class="btn sm" data-x>Sair (Esc)</button></div></div>');
+    const el = h('<div class="present"><div class="stagebox"></div><div class="cap"><div style="flex:1;min-width:0"><p class="pnote hidden"></p><b></b><div class="small" data-sub style="opacity:.8"></div></div><span class="num small" data-n></span><button class="btn sm" data-note title="Mostrar a nota de cada lance">' + I.text + 'Nota</button><button class="btn sm" data-draw>' + I.edit + 'Desenhar</button><button class="btn sm" data-x>Sair (Esc)</button></div></div>');
     document.body.appendChild(el);
     if (el.requestFullscreen) el.requestFullscreen().catch(() => { });
     const pp = new Ozzy.Player($('.stagebox', el), { drawings: () => lay.visibleList() });
@@ -219,8 +219,11 @@
     const lay = new Ozzy.draw.Layer(pp, { list: () => (ref.item && ref.item.drawings || []).concat(ref.project ? ref.project.drawings || [] : []), cals: () => ref.project ? ref.project.fieldCal || [] : [], owns: () => false });
     lay.temporary = true;
     const tl2 = Ozzy.draw.toolbar(lay, $('.stagebox', el));
-    let ix = 0;
-    const ctx = { player: pp, host: $('.stagebox', el), layerRef: ref, auto: true, onIndex: i => { ix = i; const it = cur.items[i]; $('.cap b', el).textContent = it.label || it.title || ''; $('[data-sub]', el).textContent = it.sub || ''; $('[data-n]', el).textContent = (i + 1) + ' / ' + cur.items.length; } };
+    let ix = 0, noteOn = !!S.lib.settings.presentNote;
+    /** nota do lance deste item, se a opção estiver ligada */
+    const showNote = async () => { const it = cur.items[ix], i = ix, box = $('.pnote', el); $('[data-note]', el).setAttribute('aria-pressed', noteOn); const r = noteOn && it && it.instanceId ? await resolve(it) : null; if (i !== ix) return; const t = noteOn && r && r.inst && r.inst.note || ''; box.textContent = t; box.classList.toggle('hidden', !t); };
+    $('[data-note]', el).onclick = e => { e.currentTarget.blur(); noteOn = S.lib.settings.presentNote = !noteOn; save(); showNote(); };
+    const ctx = { player: pp, host: $('.stagebox', el), layerRef: ref, auto: true, onIndex: i => { ix = i; const it = cur.items[i]; $('.cap b', el).textContent = it.label || it.title || ''; $('[data-sub]', el).textContent = it.sub || ''; $('[data-n]', el).textContent = (i + 1) + ' / ' + cur.items.length; showNote(); } };
     const close = () => { document.removeEventListener('keydown', key, true); pp.destroy(); stopNarr(); clearTimeout(timer); hideOverlay(); el.remove(); if (document.fullscreenElement) document.exitFullscreen(); };
     const key = e => {
       // com uma janela aberta (texto do desenho…) ou digitando num campo, as teclas são deles

@@ -131,3 +131,11 @@ test('enxugar as matrizes da câmera mantém o movimento', () => {
   const k = []; for (let i = 0; i <= 100; i++) { const t = i / 25; k.push([t, 1, 0, 0.1 * t + 0.02 * Math.sin(t * 3), 0, 1, 0, 0, 0, 1]); } const m = K.thinMat(k, 0.0006); assert.ok(m.length < 60 && m.length > 5, String(m.length)); assert.equal(m[m.length - 1], k[100]);
   for (const q of k) { const a = K.apply(K.matAt(m, q[0]), 0.5, 0.5); assert.ok(Math.abs(a[0] - 0.5 - q[3]) < 0.0007); }
 });
+
+test('atrás do jogador: vindo de arquivo, só liga ou desliga; desenho antigo continua sem', () => {
+  const d = o => K.cleanDrawing(Object.assign({ tool: 'line', pts: [[0, 0], [1, 1]] }, o));
+  assert.equal(d({ behind: '<x>' }).behind, true); assert.ok(!('behind' in d({ behind: 0 }))); assert.ok(!('behind' in d({})));
+});
+test('2º monitor: a janela carrega o recorte do jogador antes dos desenhos', () => {
+  const h = require('fs').readFileSync(require('path').join(__dirname, '../app/player.html'), 'utf8'); assert.ok(h.indexOf('js/core/keying.js') > 0 && h.indexOf('js/core/keying.js') < h.indexOf('js/ui/draw.js')); assert.match(h, /<video[^>]*crossorigin="anonymous"/);
+});

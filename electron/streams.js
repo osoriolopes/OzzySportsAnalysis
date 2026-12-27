@@ -21,6 +21,14 @@ async function freeSpace(dir) {
   }
 }
 
+/** pasta de um tipo de lance dentro da pasta escolhida: o nome vira um nome válido no Windows e nunca sai de root */
+function subfolder(root, name) {
+  let n = String(name == null ? '' : name).replace(/[<>:"/\\|?*\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 78).replace(/[. ]+$/, '');
+  if (!n || /^\.+$/.test(n)) n = 'Outros';
+  if (/^(con|prn|aux|nul|com\d|lpt\d)(\..*)?$/i.test(n)) n += '_'; // nomes reservados do Windows
+  return path.join(root, n);
+}
+
 function createStreams(fsp) {
   const open_ = (fsp || fs.promises).open, streams = new Map(); let sid = 0;
   const numbered = (file, n) => { const e = path.extname(file); return n < 2 ? file : file.slice(0, file.length - e.length) + ' (' + n + ')' + e; };
@@ -82,4 +90,4 @@ function createStreams(fsp) {
   return { open, write, close, abort, reset };
 }
 
-module.exports = { createStreams, freeSpace, friendlyError };
+module.exports = { createStreams, freeSpace, friendlyError, subfolder };

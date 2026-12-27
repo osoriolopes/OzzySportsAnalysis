@@ -3,7 +3,7 @@
 Programa gratuito de análise de vídeo de futebol, futsal, basquete e vôlei para Windows 10/11 (64 bits). Funciona sem internet e guarda tudo no seu computador.
 
 - Codificação de lances com painéis, timeline, até 4 ângulos e captura ao vivo
-- Desenhos sobre o vídeo que seguem o jogador ou ficam presos ao gramado, com medidas em metros e km/h
+- Desenhos sobre o vídeo que seguem o jogador ou ficam presos ao gramado, passam por trás dele e mostram medidas em metros e km/h
 - Busca, matrix, números, mapas de campo, finalizações com xG e quadro tático
 - Playlists com narração e exportação em MP4, Excel, CSV, XML e PDF
 

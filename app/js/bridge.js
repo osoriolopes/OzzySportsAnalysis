@@ -76,7 +76,7 @@
       return N.saveFile(defaultName, bytes);
     },
     pickFolder: () => N.pickFolder(),
-    streamOpen: (name, folder) => N.streamOpen(name, folder || ''),
+    streamOpen: (name, folder, sub) => N.streamOpen(name, folder || '', sub || ''), // sub: pasta criada dentro de folder
     streamWrite: (h, bytes, pos) => N.streamWrite(h, bytes, pos),
     /** bytes livres na pasta escolhida (sem pasta: a das capturas); null se o sistema não informar */
     freeSpace: folder => N.freeSpace(folder || ''), keepAwake: (reason, on) => N.keepAwake(reason, on),

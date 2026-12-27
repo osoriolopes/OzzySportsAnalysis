@@ -67,5 +67,23 @@
   function slug(s) { return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'arquivo'; }
   /** data de hoje no horário do computador (AAAA-MM-DD); toISOString daria a de Londres, que à noite já é amanhã */
   function today(d) { d = d || new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-  return { today, safeId, safeRef, safeColor, safeImage, frameStep, uid, pad, fmtTime, parseTime, fmtMinute, clamp, esc, deepClone, fmtNum, hexToRgb, rgbToHex, textOn, debounce, groupBy, sum, slug };
+  /** quebra o texto em linhas de até max (medido por measure); o que passar de lines linhas é cortado com reticências */
+  function wrapText(text, max, measure, lines) {
+    const out = [];
+    for (const par of String(text || '').split('\n')) {
+      let cur = '';
+      for (let w of par.split(/\s+/).filter(Boolean)) {
+        if (cur && measure(cur + ' ' + w) <= max) { cur += ' ' + w; continue; }
+        if (cur) out.push(cur);
+        while (measure(w) > max && w.length > 1) { let n = w.length - 1; while (n > 1 && measure(w.slice(0, n)) > max) n--; out.push(w.slice(0, n)); w = w.slice(n); } // palavra maior que a linha
+        cur = w;
+      }
+      if (cur) out.push(cur);
+    }
+    if (out.length <= lines) return out;
+    let last = out[lines - 1]; while (last && measure(last + '…') > max) last = last.slice(0, -1).trimEnd();
+    while (last.includes(' ') && measure(last + '…') > max * 0.7) last = last.slice(0, last.lastIndexOf(' '));
+    return out.slice(0, lines - 1).concat(last + '…');
+  }
+  return { wrapText, today, safeId, safeRef, safeColor, safeImage, frameStep, uid, pad, fmtTime, parseTime, fmtMinute, clamp, esc, deepClone, fmtNum, hexToRgb, rgbToHex, textOn, debounce, groupBy, sum, slug };
 });
